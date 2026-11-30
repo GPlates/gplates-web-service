@@ -2,12 +2,15 @@
 
 ## ☣👀Warning: The notes in this page are meant for development team only. Others may fail to understand them.☣👀 
 
-### Use the "build-docker-images" branch to build Docker images.
+### Build Docker images with the "build and push docker" GitHub Action.
 
-- merge master branch to the "build-docker-images" branch
-- update build-docker-images.txt in the "build-docker-images" branch
-- push (you don't need to remove the old docker images. the images will be updated.)
-- the new docker images will be built by the github action
+- go to the repository's **Actions** tab and select **build and push docker**
+- click **Run workflow**
+- choose the branch (or tag) to build from, e.g. `master`
+- enter the image **version** (e.g. `v1.2.3`); tick **Also point the "latest" tag at this version** if needed
+- click **Run workflow** (you don't need to remove the old docker images. images with the same version tag will be updated.)
+
+Pushing a git tag like `v1.2.3` also builds images tagged `v1.2.3`; the `latest` tag is then moved when the GitHub release is published (see release-test.yml).
 
 ## 👉 Setup PostGIS database
 
