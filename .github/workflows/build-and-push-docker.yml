@@ -1,11 +1,23 @@
 name: build and push docker
 
+# Run manually from the Actions tab ("Run workflow"), choosing the branch or
+# tag to build from and the version to tag the images with.
+# Pushing a git tag like v1.2.3 still builds images tagged with that version.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Docker image version tag (e.g. v1.2.3 or 1.2.3-beta)'
+        required: true
+        type: string
+      tag_latest:
+        description: 'Also point the "latest" tag at this version'
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - 'v*.*.*'
-    branches:
-      - build-docker-images
 
 jobs:
   docker:
@@ -13,16 +25,25 @@ jobs:
     steps:
       -
         name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
       -
         name: Decide the docker image version number
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-            if [[ -f build-docker-images.txt ]]; then
-              echo "DOCKER_IMAGE_TAG=$( tail -n 1 build-docker-images.txt )" >> $GITHUB_ENV
+            if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+              TAG="$INPUT_VERSION"
             else
-              echo "DOCKER_IMAGE_TAG=${{ github.ref_name }}" >> $GITHUB_ENV
+              TAG="$REF_NAME"
             fi
-            echo ${{ env.DOCKER_IMAGE_TAG }}
+            # Docker tags: letters, digits, '_', '.', '-'; must not start with '.' or '-'; max 128 chars.
+            if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+              echo "::error::Invalid docker image tag: '$TAG'"
+              exit 1
+            fi
+            echo "DOCKER_IMAGE_TAG=$TAG" >> "$GITHUB_ENV"
+            echo "Building docker images with tag: $TAG"
       -
         name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -97,13 +118,13 @@ jobs:
             docker buildx imagetools create -t gplates/gws:${{ env.DOCKER_IMAGE_TAG }} gplates/gws:amd64-${{ env.DOCKER_IMAGE_TAG }} gplates/gws:arm64-${{ env.DOCKER_IMAGE_TAG }}
             docker buildx imagetools create -t ghcr.io/gplates/postgis:${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/postgis:amd64-${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/postgis:arm64-${{ env.DOCKER_IMAGE_TAG }}
             docker buildx imagetools create -t ghcr.io/gplates/gws:${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/gws:amd64-${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/gws:arm64-${{ env.DOCKER_IMAGE_TAG }}
-      -     
+      -
         name: Create the latest tags
-        if: 
+        # Only when requested on a manual run. For tag pushes, "latest" is set by
+        # release-test.yml when a GitHub release is published.
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_latest }}
         run: |
-            if [[ -f build-docker-images.txt ]]; then
-              docker buildx imagetools create -t gplates/postgis:latest gplates/postgis:amd64-${{ env.DOCKER_IMAGE_TAG }} gplates/postgis:arm64-${{ env.DOCKER_IMAGE_TAG }}
-              docker buildx imagetools create -t gplates/gws:latest gplates/gws:amd64-${{ env.DOCKER_IMAGE_TAG }} gplates/gws:arm64-${{ env.DOCKER_IMAGE_TAG }}
-              docker buildx imagetools create -t ghcr.io/gplates/postgis:latest ghcr.io/gplates/postgis:amd64-${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/postgis:arm64-${{ env.DOCKER_IMAGE_TAG }}
-              docker buildx imagetools create -t ghcr.io/gplates/gws:latest ghcr.io/gplates/gws:amd64-${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/gws:arm64-${{ env.DOCKER_IMAGE_TAG }} 
-            fi
+            docker buildx imagetools create -t gplates/postgis:latest gplates/postgis:amd64-${{ env.DOCKER_IMAGE_TAG }} gplates/postgis:arm64-${{ env.DOCKER_IMAGE_TAG }}
+            docker buildx imagetools create -t gplates/gws:latest gplates/gws:amd64-${{ env.DOCKER_IMAGE_TAG }} gplates/gws:arm64-${{ env.DOCKER_IMAGE_TAG }}
+            docker buildx imagetools create -t ghcr.io/gplates/postgis:latest ghcr.io/gplates/postgis:amd64-${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/postgis:arm64-${{ env.DOCKER_IMAGE_TAG }}
+            docker buildx imagetools create -t ghcr.io/gplates/gws:latest ghcr.io/gplates/gws:amd64-${{ env.DOCKER_IMAGE_TAG }} ghcr.io/gplates/gws:arm64-${{ env.DOCKER_IMAGE_TAG }}
