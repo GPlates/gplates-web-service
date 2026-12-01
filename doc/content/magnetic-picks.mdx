@@ -104,6 +104,12 @@ curl "https://gws.gplates.org/earth/get_magnetic_picks?region=pacific&start_inde
 curl "https://gws.gplates.org/earth/get_magnetic_picks?region=pacific&start_index=20000&end_index=30000"
 ```
 
+**👉 E6:** plot the picks on a global map
+
+The [plot_magnetic_picks.py](https://github.com/GPlates/gplates-web-service/blob/master/examples/plot_magnetic_picks.py)
+example gets every pick and plots it in Mollweide projection with Cartopy, coloured by age with
+the same colour palette GPlately uses for its age grids.
+
 **Loading the data**:
 
 The picks are not part of this repository. They are downloaded from
